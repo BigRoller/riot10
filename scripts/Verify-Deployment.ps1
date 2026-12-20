@@ -6,6 +6,42 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+$serviceReady = $false
+$serviceDeadline = [DateTime]::UtcNow.AddSeconds(120)
+
+while ([DateTime]::UtcNow -lt $serviceDeadline) {
+    $podOutput = & kubectl get pods -l "app=riot-server" -o json
+    if ($LASTEXITCODE -ne 0) {
+        throw "Failed to get application Pods from Kubernetes."
+    }
+
+    $pods = ($podOutput -join [Environment]::NewLine) | ConvertFrom-Json
+    $terminatingPods = @($pods.items | Where-Object { $_.metadata.deletionTimestamp })
+
+    $endpointOutput = & kubectl get endpoints $ServiceName -o json
+    if ($LASTEXITCODE -ne 0) {
+        throw "Failed to get endpoints for Service '$ServiceName'."
+    }
+
+    $endpointResource = ($endpointOutput -join [Environment]::NewLine) | ConvertFrom-Json
+    $readyAddresses = @(
+        $endpointResource.subsets |
+            ForEach-Object { $_.addresses } |
+            Where-Object { $null -ne $_ }
+    )
+
+    if ($terminatingPods.Count -eq 0 -and $readyAddresses.Count -gt 0) {
+        $serviceReady = $true
+        break
+    }
+
+    Start-Sleep -Seconds 2
+}
+
+if (-not $serviceReady) {
+    throw "Service '$ServiceName' did not have a ready endpoint after old Pods terminated."
+}
+
 $portForward = Start-Process `
     -FilePath "kubectl" `
     -ArgumentList @("port-forward", "service/$ServiceName", "$LocalPort`:5000") `
