@@ -17,6 +17,13 @@ while ([DateTime]::UtcNow -lt $serviceDeadline) {
 
     $pods = ($podOutput -join [Environment]::NewLine) | ConvertFrom-Json
     $terminatingPods = @($pods.items | Where-Object { $_.metadata.deletionTimestamp })
+    $activePods = @($pods.items | Where-Object { -not $_.metadata.deletionTimestamp })
+    $notReadyPods = @(
+        $activePods | Where-Object {
+            $_.status.phase -ne "Running" -or
+            @($_.status.containerStatuses | Where-Object { -not $_.ready }).Count -gt 0
+        }
+    )
 
     $endpointOutput = & kubectl get endpoints $ServiceName -o json
     if ($LASTEXITCODE -ne 0) {
@@ -30,7 +37,10 @@ while ([DateTime]::UtcNow -lt $serviceDeadline) {
             Where-Object { $null -ne $_ }
     )
 
-    if ($terminatingPods.Count -eq 0 -and $readyAddresses.Count -gt 0) {
+    if ($activePods.Count -gt 0 -and
+        $terminatingPods.Count -eq 0 -and
+        $notReadyPods.Count -eq 0 -and
+        $readyAddresses.Count -gt 0) {
         $serviceReady = $true
         break
     }
