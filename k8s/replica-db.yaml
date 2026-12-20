@@ -1,0 +1,46 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: replica-db
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: replica-db
+  template:
+    metadata:
+      labels:
+        app: replica-db
+    spec:
+      containers:
+        - name: replica-db
+          image: mcr.microsoft.com/mssql/server:2022-latest
+          ports:
+            - containerPort: 1433
+          env:
+            - name: ACCEPT_EULA
+              value: "Y"
+            - name: MSSQL_PID
+              value: "Express"
+            - name: MSSQL_SA_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: riot-db-secret
+                  key: MSSQL_SA_PASSWORD
+          volumeMounts:
+            - name: replica-db-data
+              mountPath: /var/opt/mssql
+      volumes:
+        - name: replica-db-data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: replica-db
+spec:
+  selector:
+    app: replica-db
+  ports:
+    - port: 1433
+      targetPort: 1433

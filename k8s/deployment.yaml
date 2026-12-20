@@ -1,0 +1,44 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: riot-server
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: riot-server
+  template:
+    metadata:
+      labels:
+        app: riot-server
+    spec:
+      containers:
+        - name: server
+          image: riot-server:1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: tcp
+              containerPort: 5000
+          env:
+            - name: APP_MODE
+              valueFrom:
+                configMapKeyRef:
+                  name: riot-config
+                  key: APP_MODE
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: SERVER_PORT
+              value: "5000"
+            - name: SERVER_MODE
+              value: "2"
+            - name: MSSQL_SA_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: riot-db-secret
+                  key: MSSQL_SA_PASSWORD
+            - name: PRIMARY_DB_CONNECTION
+              value: "Server=primary-db,1433;Database=RIOT;User Id=sa;Password=$(MSSQL_SA_PASSWORD);Encrypt=False;TrustServerCertificate=True;"
+            - name: REPLICA_DB_CONNECTION
+              value: "Server=replica-db,1433;Database=RIOT_Replica;User Id=sa;Password=$(MSSQL_SA_PASSWORD);TrustServerCertificate=True;"

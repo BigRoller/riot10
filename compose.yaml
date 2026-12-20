@@ -1,0 +1,66 @@
+services:
+  primary-db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: "Express"
+      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env}"
+    ports:
+      - "1433:1433"
+    volumes:
+      - primary-db-data:/var/opt/mssql
+    networks:
+      - tourist-network
+    healthcheck:
+      test: /bin/bash -c "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q 'SELECT 1' -b"
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  replica-db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: "Express"
+      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env}"
+    ports:
+      - "1434:1433"
+    volumes:
+      - replica-db-data:/var/opt/mssql
+    networks:
+      - tourist-network
+    healthcheck:
+      test: /bin/bash -c "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q 'SELECT 1' -b"
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      SERVER_PORT: "5000"
+      SERVER_MODE: "${SERVER_MODE:-2}"
+      PRIMARY_DB_CONNECTION: "Server=primary-db,1433;Database=RIOT;User Id=sa;Password=${MSSQL_SA_PASSWORD};Encrypt=False;TrustServerCertificate=True;"
+      REPLICA_DB_CONNECTION: "Server=replica-db,1433;Database=RIOT_Replica;User Id=sa;Password=${MSSQL_SA_PASSWORD};Encrypt=False;TrustServerCertificate=True;"
+    ports:
+      - "5000:5000"
+    depends_on:
+      primary-db:
+        condition: service_healthy
+      replica-db:
+        condition: service_healthy
+    networks:
+      - tourist-network
+    restart: unless-stopped
+
+networks:
+  tourist-network:
+    driver: bridge
+
+volumes:
+  primary-db-data:
+  replica-db-data:

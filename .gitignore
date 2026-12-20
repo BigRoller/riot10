@@ -1,0 +1,11 @@
+.vs/
+.vscode/
+**/bin/
+**/obj/
+**/publish/
+TestResults/
+.env
+k8s/secret.yaml
+*.exe
+/2.sql
+/txt.txt
