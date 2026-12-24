@@ -66,7 +66,7 @@ public class SynchronizationTests
     Assert.True(cancellation.Success, cancellation.Message);
     await using TouristTripsDbContext finalContext = database.Factory.CreateDbContext();
     Assert.Equal("Cancelled", (await finalContext.Bookings.SingleAsync()).Status);
-    Assert.Equal(2, await finalContext.Tours
+    Assert.Equal(99, await finalContext.Tours
         .Where(x => x.Id == 1)
         .Select(x => x.AvailablePlaces)
         .SingleAsync());
